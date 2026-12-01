@@ -1,4 +1,3 @@
-
 # Datos institucionales
 GLPI-*.csv
 
@@ -13,4 +12,10 @@ __pycache__/
 .ipynb_checkpoints/
 .vscode/
 .venv/
+
+# Notebook de la entrega anterior
 Avance_Proyecto_GLPI_Ciencia_Datos_Big_Data.ipynb
+
+# Informes académicos de entrega privada
+Informe_Final_GLPI*.docx
+Informe_Final_GLPI*.pdf
