@@ -1,0 +1,15 @@
+
+# Datos institucionales
+GLPI-*.csv
+
+# Dependencias locales de Hadoop
+hadoop/
+
+# Resultados privados
+resultados_glpi_privados/
+
+# Archivos temporales
+__pycache__/
+.ipynb_checkpoints/
+.vscode/
+.venv/

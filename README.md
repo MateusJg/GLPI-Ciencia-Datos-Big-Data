@@ -1,199 +1,200 @@
-# Predicción de tiempos de resolución e incumplimiento de ANS en mesas de servicio TI
+# 1. Título e integrantes
+## Predicción de tiempos de resolución e incumplimiento de ANS en mesas de servicio TI — GLPI 2024–2026
 
-**Proyecto académico de Ciencia de Datos y Big Data · GLPI · 2024–2026**
+ETITC · Facultad de Sistemas · Ciencia de Datos y Big Data · Docente: Karen Paola Martínez Orjuela.
 
-Este repositorio documenta el análisis de casos históricos registrados en GLPI para estudiar los tiempos de resolución y construir modelos iniciales que permitan estimar la duración de un caso y el riesgo de incumplimiento de los Acuerdos de Nivel de Servicio (**ANS**).
+Integrantes: Sara Milena Villacorte Pedraza, Brayan Stiven Sandoval Reyes y José Gregorio Mateus Malagón. Códigos estudiantiles pendientes de diligenciar.
 
-> **Estado del proyecto:** notebook de análisis y modelado inicial disponible. La ejecución y validación del componente PySpark/Parquet, la optimización de modelos y el tablero de visualización permanecen pendientes. La publicación del código no equivale a una ejecución reproducida en GitHub.
+[Repositorio](https://github.com/MateusJg/GLPI-Ciencia-Datos-Big-Data) · [Notebook revisado con evidencia de ejecución](Proyecto_Final_GLPI_Revisado.ipynb).
 
-## 1. Problema y objetivos
+**Estado:** Ciencia de Datos y Big Data ejecutados y validados en la versión original en Windows. La versión revisada conserva esa evidencia y añade comentarios, portabilidad, validaciones y exportaciones; requiere una nueva ejecución para verificar los cambios.
 
-Las mesas de servicio TI deben atender casos dentro de plazos definidos. Analizar su historial puede ayudar a reconocer patrones de demanda, comprender la duración de las soluciones e identificar factores asociados con incumplimientos de ANS.
+**Actualización:** 1 de diciembre de 2026.
 
-**Objetivo general:** analizar datos históricos de casos GLPI y desarrollar modelos predictivos iniciales de tiempo de resolución e incumplimiento de ANS, incorporando una propuesta de procesamiento Big Data.
+## 2. Problema y contexto
+La mesa de servicio TI necesita anticipar demoras y priorizar casos. El historial contiene 200.375 casos cerrados, de los cuales 40.449 superaron el plazo exportado (20,19 %). Beneficiarios: coordinadores, técnicos y usuarios. El estudio es retrospectivo y no representa todos los casos abiertos.
 
-**Objetivos específicos:**
+## 3. Justificación
+El análisis facilita reconocer patrones de demanda, estimar tiempos y orientar revisiones de casos en riesgo. La utilidad se mide mediante errores predictivos, recall y F1 frente a líneas base. No se afirma una reducción efectiva de incumplimientos sin evaluación prospectiva.
 
-- Integrar y depurar exportaciones históricas de casos.
-- Explorar distribuciones de casos, tiempos de resolución e incumplimiento por categorías y periodos.
-- Comparar modelos de regresión y clasificación contra líneas base.
-- Proponer y verificar un flujo de procesamiento con PySpark y almacenamiento Parquet.
-- Documentar resultados, limitaciones y siguientes pasos sin divulgar información institucional.
+## 4. Objetivos
+**General:** desarrollar un prototipo reproducible de análisis y predicción de duración y riesgo ANS con procesamiento escalable.
 
-## 2. Datos y alcance
+- Integrar tres exportaciones y cuantificar errores y exclusiones.
+- Generar indicadores y gráficas temporales, territoriales y de duración.
+- Comparar modelos de regresión y clasificación con líneas base mediante validación temporal.
+- Implementar ingesta, transformación y almacenamiento Parquet con Spark y comunicar resultados en un tablero.
 
-El análisis se basa en tres exportaciones CSV de GLPI identificadas como **2024, 2025 y 2026**. En el análisis inicial se contabilizaron **200.375 casos**: 58.647, 83.709 y 58.019 registros por archivo, respectivamente. Estas cifras corresponden a las **exportaciones**, no necesariamente al año real de apertura de cada caso.
+## 5. Datos
+Fuente: exportaciones institucionales reservadas de GLPI. Acceso local autorizado; actualización por lotes, frecuencia operativa y fecha exacta de descarga no documentadas. CSV UTF-8, separador `;`.
 
-Los campos considerados son:
+| Exportación | Filas | Columnas | MB decimales |
+|---|---:|---:|---:|
+| 2024 | 58.647 | 8 | 7,877 |
+| 2025 | 83.709 | 8 | 11,567 |
+| 2026 | 58.019 | 8 | 8,052 |
+| Total | 200.375 | 8 | 27,496 |
 
-| Campo | Uso |
-| --- | --- |
-| `ID` | Identificador del caso y control de duplicados |
-| `Título` | Descripción textual; no se publica por posibles datos sensibles |
-| `Departamento` | Agrupación territorial o administrativa |
-| `Estado` | Estado registrado en la exportación |
-| `Fecha de Apertura` | Fecha y hora de creación del caso |
-| `Tipo` | Clasificación del caso |
-| `Fecha de solución` | Fecha y hora de resolución |
-| `Tiempo de solución` | **Fecha y hora límite** para resolver el caso según el dato exportado; **no es una duración** |
+Campos: ID, Título, Departamento, Estado, Fecha de Apertura, Tipo, Fecha de solución y Tiempo de solución. La última columna es el plazo máximo, no una duración. Se calcula duración en horas calendario e incumplimiento cuando la solución supera el plazo. No se conocen calendarios hábiles ni excepciones institucionales.
 
-La **duración observada** se calcula como `Fecha de solución - Fecha de Apertura`, en horas calendario. El **incumplimiento de ANS** se define provisionalmente como `Fecha de solución > Tiempo de solución`, cuando ambas fechas existen. Esta comparación debe contrastarse con las reglas institucionales, posibles excepciones y calendarios de atención.
+La ejecución encontró cero nulos originales, IDs duplicados, fechas inválidas y duraciones negativas; quedaron 200.375 casos únicos y evaluables. El código controla estos errores, normaliza IDs y excluye títulos de las transformaciones analíticas. Los CSV y resultados individuales no deben publicarse. Confirmar autorización y revisar agregados antes de divulgar.
 
-**Restricciones de interpretación:** las exportaciones analizadas contienen casos cerrados; los resultados descriptivos no se extrapolan automáticamente a casos abiertos. Algunas fechas reales de apertura son anteriores a 2024.
+## 6. Componente de ciencia de datos
+CRISP-DM: comprensión del negocio y datos, preparación, modelado, evaluación y comunicación. Variables: Departamento, Tipo, hora, día y mes de apertura. Se excluyen estado final, fecha real de solución, ID, título y plazo ANS (no se conoce su disponibilidad inicial).
 
-## 3. Metodología
+### Resultados exploratorios ejecutados
+- Requerimientos: 188.855 (94,25 %); incidencias: 11.520 (5,75 %). La demanda observada está concentrada en requerimientos.
+- Mediana: 33,5 horas; percentil 90: 266,05 horas. La cola larga dificulta estimar la duración.
+- Julio de 2025 fue el mes con más aperturas observadas entre los casos cerrados exportados.
+- Incumplimientos: 40.449 de 200.375 (20,19 %). Las diferencias territoriales deben interpretarse considerando volumen y mezcla de casos.
 
-Se utiliza **CRISP-DM** como guía de trabajo:
+El notebook contiene cuatro gráficas exploratorias, comparativas de métricas y un tablero HTML autónomo.
 
-1. **Comprensión del negocio:** definir la necesidad de anticipar tiempos e incumplimientos de ANS.
-2. **Comprensión de los datos:** revisar campos, tipos, fechas, distribución y calidad de registros.
-3. **Preparación:** integrar CSV, convertir fechas, detectar duplicados y calcular variables analíticas.
-4. **Modelado:** entrenar modelos de regresión y clasificación con variables disponibles al abrir un caso.
-5. **Evaluación:** contrastar métricas contra modelos base y examinar limitaciones.
-6. **Despliegue:** previsto como visualización y documentación de resultados; no se presenta como finalizado.
+### Evaluación temporal
+Entrenamiento: 57.705 casos abiertos en 2024 y resueltos antes de 2025. Validación: 83.186 abiertos en 2025 y resueltos antes de 2026. Prueba: 56.593 abiertos en 2026. Selección mediante 2025 y reentrenamiento con entrenamiento y validación. La prueba 2026 ya se había utilizado en el avance anterior; no es una evaluación externa inédita.
 
-### Prevención de fuga de información
+| Regresión (validación 2025) | MAE h | RMSE h | R² |
+|---|---:|---:|---:|
+| Mediana | 100,70 | 302,95 | -0,0545 |
+| Ridge | 139,30 | 296,89 | -0,0127 |
+| Bosque aleatorio | 140,44 | 300,58 | -0,0381 |
 
-Las variables predictoras iniciales son `Departamento`, `Tipo`, hora, día de semana y mes de apertura. No se utilizan como predictores la fecha real de solución ni el estado final. El plazo ANS tampoco se incorpora al modelo mientras no se verifique que estaba disponible desde la apertura del caso.
+La mediana gana por MAE. En prueba 2026 obtiene MAE 113,10 h, RMSE 323,38 h y R² -0,087. No se demuestra mejora de regresión.
 
-## 4. Análisis exploratorio y resultados iniciales
+| Clasificación (prueba 2026) | Precisión | Recall | F1 |
+|---|---:|---:|---:|
+| Mayoritaria | 0 | 0 | 0 |
+| Bosque aleatorio, umbral 0,45 | 0,2317 | 0,8181 | 0,3612 |
 
-El trabajo previo identificó, para el conjunto histórico estudiado:
+El umbral se seleccionó en validación 2025. Matriz de confusión: VN 14.182, FP 30.986, FN 2.078, VP 9.347. El modelo detecta aproximadamente 82 de cada 100 incumplimientos, pero cerca del 77 % de sus alertas son falsas. El modelo detecta muchos incumplimientos, pero genera demasiadas alertas falsas; no se recomienda automatizar decisiones. Se requiere validación prospectiva.
 
-| Indicador | Resultado inicial |
-| --- | ---: |
-| Casos integrados | 200.375 |
-| Requerimientos | 188.855 (94,25 %) |
-| Incidencias | 11.520 (5,75 %) |
-| Incumplimientos ANS observados | 40.449 (aprox. 20,2 %) |
-| Mediana del tiempo de resolución | 33,5 horas calendario |
-
-Estos valores son **resultados del análisis inicial**, sujetos a reproducción y comprobación con los archivos originales autorizados. El notebook contiene código para recalcular indicadores y generar visualizaciones; sus salidas deben ejecutarse y guardarse para que sean visibles directamente en GitHub.
-
-## 5. Modelos predictivos
-
-Se plantean dos tareas:
-
-- **Regresión:** estimar horas de resolución. Se comparan una línea base de mediana, **Ridge** y **Random Forest Regressor** mediante MAE y otras métricas.
-- **Clasificación:** estimar riesgo de incumplimiento de ANS. Se comparan una línea base mayoritaria, **regresión logística** y **Random Forest Classifier** mediante precisión, recall, F1 y matriz de confusión.
-
-La estrategia temporal del notebook utiliza aperturas de **2024 para entrenamiento**, **2025 para validación futura** y **2026 para prueba inicial**. La primera comparación de modelos no constituye aún una selección final optimizada mediante validación 2025.
-
-**Hallazgo importante:** en el análisis inicial, los modelos de regresión no superaron el MAE de la línea base de mediana. No se declara una mejora predictiva que las métricas no respalden.
-
-## 6. Arquitectura propuesta de Big Data
-
-```text
-Exportaciones GLPI (CSV autorizados)
-              |
-              v
-   Ingesta y validación de esquema
-              |
-              v
-     Limpieza y transformación
-      Pandas / PySpark (previsto)
-              |
-              v
-      Datos analíticos / Parquet
-              |
-              v
-   EDA y modelos scikit-learn
-              |
-              v
-   Métricas, gráficas e informe
-              |
-              v
-     Dashboard (pendiente)
+## 7. Componente de big data
+```mermaid
+flowchart LR
+ A[CSV GLPI / Bronze] --> B[Pandas: limpieza]
+ A --> C[PySpark: limpieza]
+ C --> D[Silver Parquet por año de apertura]
+ D --> E[Gold: agregados por tipo]
+ B --> F[EDA y modelos scikit-learn]
+ F --> G[Tablero HTML]
+ E --> H[Validación de equivalencia]
+ B --> H
 ```
 
-El notebook incluye una sección de **PySpark y Parquet como código propuesto**, pero **su ejecución, validación y comparación de rendimiento todavía están pendientes**. No se atribuyen tiempos de procesamiento ni mejoras de rendimiento sin mediciones reales.
+El flujo analítico y el tablero utilizan Pandas como referencia; Spark implementa un flujo paralelo de ingesta, transformación, almacenamiento y validación. Se ejecutó en modo local con dos hilos (`local[2]`), no en un clúster distribuido. El diseño permite escalar, aunque no se ha medido escalabilidad en un clúster.
 
-## 7. Contenido del repositorio
+### Evidencia de ejecución original
+
+| Indicador | Resultado |
+|---|---:|
+| Spark | 3.5.3 |
+| Hadoop | 3.3.4 |
+| Pandas: ingesta y limpieza | 1,232 s |
+| Spark: ingesta y limpieza | 8,594 s |
+| Escritura Parquet | 13,349 s |
+| Lectura Parquet | 3,220 s |
+| CSV originales | 27,496 MB |
+| Silver Parquet | 9,173 MB |
+| Filas procesadas y recuperadas | 200.375 |
+
+**Estado registrado:** Ejecutado correctamente: conteos y agregados verificados.
+
+Parquet ocupa un 66,64 % menos que los CSV originales. La diferencia incluye cambios de esquema y eliminación de columnas, además de la codificación y compresión. Pandas fue más rápido para este volumen local. Los tiempos corresponden a una sola ejecución, no a un benchmark controlado; la revisión modifica la medición de Pandas para separar la presentación de resultados.
+
+| Tipo | Casos | Incumplimientos | Tasa |
+|---|---:|---:|---:|
+| Requerimiento | 188.855 | 37.729 | 19,98 % |
+| Incidencia | 11.520 | 2.720 | 23,61 % |
+| Total | 200.375 | 40.449 | 20,19 % |
+
+Las incidencias tienen una tasa de incumplimiento superior. Esto es descriptivo y no demuestra causalidad. La revisión añade una comprobación de incumplimientos por tipo, además de los conteos ya verificados.
+
+### Ejecución local
+
+Entorno recomendado: Python 3.10 o 3.11, Java JDK 17, PySpark 3.5.3 y Hadoop 3.3.4. El notebook instala los paquetes Python faltantes en el entorno del kernel; no instala Java ni los binarios de Hadoop y no cambia versiones de paquetes ya instalados.
+
+```powershell
+python -m pip install notebook numpy pandas matplotlib scikit-learn pyarrow pyspark==3.5.3
+java -version
+```
+
+Si falta Java en Windows, instalarlo según las políticas del equipo (por ejemplo, `winget install --id EclipseAdoptium.Temurin.17.JDK -e`). Usar únicamente binarios Hadoop compatibles y de procedencia confiable; no se distribuyen en este repositorio.
 
 ```text
 GLPI-Ciencia-Datos-Big-Data/
 ├── README.md
-└── Avance_Proyecto_GLPI_Ciencia_Datos_Big_Data.ipynb
+├── Proyecto_Final_GLPI_Revisado.ipynb
+├── GLPI-2024.csv                 # privado
+├── GLPI-2025.csv                 # privado
+├── GLPI-2026.csv                 # privado
+├── hadoop/                      # local, solo Windows
+│   └── bin/
+│       ├── winutils.exe
+│       └── hadoop.dll
+└── resultados_glpi_privados/    # generado automáticamente
 ```
 
-**Notebook:** [Abrir análisis y modelos](Avance_Proyecto_GLPI_Ciencia_Datos_Big_Data.ipynb).
+1. Abrir la carpeta del proyecto en VS Code y seleccionar el kernel Python correspondiente.
+2. Colocar los CSV autorizados en el directorio de trabajo. Si se utiliza `GLPI_DATA_DIR`, este debe apuntar a la carpeta que contiene los CSV y, en Windows, la subcarpeta `hadoop`.
+3. Reiniciar el kernel y ejecutar todas las celdas en orden. En Windows, la configuración Hadoop debe preceder al inicio de Spark.
+4. Comprobar que el estado final Big Data sea exitoso y que los conteos coincidan. Si aparece un error, revisar el diagnóstico antes de aceptar la ejecución.
+5. Guardar el notebook con las salidas visibles y revisar que no contengan rutas personales ni datos individuales.
 
-Los CSV originales **no se incluyen** por motivos de confidencialidad. Los archivos de resultados derivados que contengan registros individuales tampoco deben publicarse sin autorización y revisión.
+### Archivos entregables
 
-## 8. Requisitos y ejecución local
+| Archivo o carpeta | Función |
+|---|---|
+| `README.md` | Documentación de las nueve secciones e instrucciones |
+| `Proyecto_Final_GLPI_Revisado.ipynb` | Código comentado, gráficas, métricas y evidencia histórica |
+| `Informe_Final_GLPI.docx` | Informe académico separado; requiere actualización para reflejar esta revisión |
+| `Tablero_GLPI.html` | Tablero de la entrega anterior; sustituir por la versión regenerada tras revisarla |
+| `resultados_glpi_privados/tablero.html` | Tablero agregado generado por el notebook |
+| `resultados_glpi_privados/silver_parquet/` | Datos transformados, particionados por año; privados |
+| `resultados_glpi_privados/gold_parquet/` | Agregados por tipo |
+| `resultados_glpi_privados/rendimiento_big_data.csv` | Métricas de ejecución Spark y Parquet |
+| `resultados_glpi_privados/inventario.csv` | Inventario de las fuentes |
+| `resultados_glpi_privados/metricas_validacion_duracion.csv` | Comparación de regresores |
+| `resultados_glpi_privados/metricas_validacion_ans.csv` | Comparación de clasificadores y umbrales |
+| `resultados_glpi_privados/metricas_prueba_duracion.csv` | Evaluación retrospectiva de duración |
+| `resultados_glpi_privados/metricas_prueba_ans.csv` | Evaluación retrospectiva ANS |
+| `resultados_glpi_privados/resumen_ejecucion.json` | Resumen de conteos, modelos y estado Big Data |
 
-**Entorno recomendado:** Python 3.10 o posterior, Jupyter Notebook o VS Code con extensión Jupyter. Para el componente Big Data se requiere además Java y PySpark configurados.
+Las nuevas exportaciones se generan al ejecutar la revisión; no se afirma que ya existan. El CSV de rendimiento y las capas Parquet dependen de una ejecución Spark exitosa.
 
-Instalar dependencias principales:
+### Privacidad y publicación
 
-```bash
-python -m pip install notebook pandas numpy matplotlib scikit-learn pyarrow
-```
-
-El componente opcional de Spark requiere:
-
-```bash
-python -m pip install pyspark
-```
-
-**Procedimiento:**
-
-1. Clonar el repositorio y entrar en su carpeta:
-
-   ```bash
-   git clone https://github.com/MateusJg/GLPI-Ciencia-Datos-Big-Data.git
-   cd GLPI-Ciencia-Datos-Big-Data
-   ```
-
-2. Obtener **por un canal institucional autorizado** los CSV necesarios y ubicarlos localmente junto al notebook, con estos nombres exactos:
-
-   ```text
-   GLPI-2024.csv
-   GLPI-2025.csv
-   GLPI-2026.csv
-   ```
-
-3. Abrir `Avance_Proyecto_GLPI_Ciencia_Datos_Big_Data.ipynb` en Jupyter o VS Code y seleccionar el intérprete de Python con las dependencias instaladas.
-4. Ejecutar las celdas de forma secuencial. El código lee CSV con separador `;`, codificación UTF-8 y fechas interpretadas con día primero. Si las exportaciones tienen otro formato, será necesario adaptar la lectura.
-5. Revisar los resultados y las advertencias de calidad de datos antes de interpretar métricas. La sección PySpark está comentada y requiere habilitación y validación independiente.
-
-**Atención:** el notebook genera una carpeta `resultados_notebook/` que puede contener `casos_analiticos.csv` con registros individuales. **No subir esa carpeta ni los CSV institucionales a un repositorio público.**
-
-Para impedir inclusiones accidentales se recomienda crear un archivo `.gitignore` con, al menos:
+Añadir a `.gitignore`:
 
 ```gitignore
 GLPI-*.csv
-resultados_notebook/
+hadoop/
+resultados_glpi_privados/
 .ipynb_checkpoints/
 __pycache__/
 .venv/
 ```
 
-Antes de cada publicación, verificar los archivos con `git status` y revisar que las salidas del notebook no expongan nombres, títulos, identificadores o información institucional sensible.
+No publicar CSV originales, binarios Hadoop ni registros individuales. `.gitignore` no retira archivos ya rastreados por Git. Publicar únicamente documentación y resultados agregados revisados y autorizados. Mantener el nombre del notebook enlazado en este README o actualizar el enlace si se renombra.
 
-## 9. Limitaciones y trabajo pendiente
+## 8. Plan de trabajo
+| Semana | Entregable | Responsable propuesto | Estado |
+|---|---|---|---|
+| 1 | Ingesta y calidad | Brayan | Ejecutado en Pandas |
+| 2 | EDA y Spark/Parquet | Brayan y José | EDA y Spark ejecutados en versión original |
+| 3 | Modelado y evaluación | José | Ejecutado |
+| 4 | Tablero y documentación | Sara y equipo | HTML y notebook generados; revisión pendiente de reejecución |
 
-- Reproducir y conservar salidas verificables del notebook con datos autorizados.
-- Ejecutar PySpark y Parquet y medir su desempeño frente al flujo Pandas/CSV.
-- Usar 2025 para ajustar modelos y establecer una evaluación temporal rigurosa sin reutilizar repetidamente 2026 para selección.
-- Verificar las reglas de ANS, horarios hábiles, festivos y excepciones aplicables.
-- Evaluar mejoras predictivas y desarrollar un tablero de visualización.
-- Completar el informe académico, conclusiones y referencias conforme a las exigencias de la asignatura.
+Aportes: distribución de responsabilidades del anteproyecto, pendiente de confirmación individual. Riesgos: fuga temporal (cortes por fecha), desbalance (F1/recall), falsos positivos (revisión humana), privacidad (excluir títulos e IDs), dependencias Spark (instalación local), ANS sin calendario (horas calendario). Pendientes externos: autorización, fecha de extracción, códigos, calendario ANS y publicación del repositorio con permisos de lectura. La rúbrica de anteproyecto solicita además un PDF de máximo cinco páginas; estos archivos son entregables técnicos, no sustituyen ese informe.
 
-## 10. Equipo de trabajo
+**Conclusión:** el análisis y el tablero están operativos; la mediana sigue siendo la mejor referencia de duración y el bosque detecta riesgo con precisión limitada. El componente Big Data fue ejecutado y validado en la versión original. La revisión requiere una nueva ejecución para comprobar las validaciones y exportaciones adicionales. No se recomienda desplegar los modelos sin evaluación prospectiva.
 
-| Integrante | Responsabilidad propuesta |
-| --- | --- |
-| Brayan Stiven Sandoval Reyes | Ingeniería de datos y componente PySpark |
-| José Gregorio Mateus Malagón | Análisis de datos y modelos predictivos |
-| Sara Milena Villacorte Pedraza | Visualización, integración y documentación |
+## 9. Referencias
+Apache Software Foundation. (s. f.). *Apache Spark documentation*. https://spark.apache.org/docs/latest/
 
-Las responsabilidades indicadas son una **distribución propuesta**, no una certificación de tareas terminadas por cada integrante.
+Chapman, P., Clinton, J., Kerber, R., Khabaza, T., Reinartz, T., Shearer, C., & Wirth, R. (2000). *CRISP-DM 1.0: Step-by-step data mining guide*. SPSS.
 
-## 11. Uso y confidencialidad
+GLPI Project. (s. f.). *GLPI documentation*. https://glpi-project.org/documentation/
 
-Proyecto con fines académicos. Los datos GLPI son de origen institucional y su utilización, publicación o redistribución depende de las autorizaciones correspondientes. El repositorio público debe contener solamente código, documentación y resultados agregados aprobados para divulgación.
+Scikit-learn developers. (s. f.). *User guide*. https://scikit-learn.org/stable/user_guide.html
 
----
-
-**Repositorio:** https://github.com/MateusJg/GLPI-Ciencia-Datos-Big-Data
+Fuente institucional reservada. (2026). *Exportaciones anonimizadas de casos GLPI (2024–2026)* [Conjunto de datos no publicado].
