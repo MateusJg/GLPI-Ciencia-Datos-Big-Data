@@ -10,13 +10,6 @@ Integrantes: Sara Milena Villacorte Pedraza, Brayan Stiven Sandoval Reyes y Jos�
 
 **Actualización:** 1 de diciembre de 2026.
 
-### Acceso a los recursos técnicos
-
-- [Abrir tablero interactivo GLPI](https://mateusjg.github.io/GLPI-Ciencia-Datos-Big-Data/Tablero_GLPI.html) (requiere GitHub Pages activo).
-- [Notebook final: código y resultados](Proyecto_Final_GLPI.ipynb).
-- [Código fuente del tablero](Tablero_GLPI.html).
-- [Repositorio GitHub](https://github.com/MateusJg/GLPI-Ciencia-Datos-Big-Data).
-
 El informe académico Word/PDF se entrega por separado, con nueve secciones y máximo cinco páginas incluidas las referencias. No forma parte de los archivos públicos.
 
 ## 2. Problema y contexto
